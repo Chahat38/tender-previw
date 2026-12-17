@@ -120,7 +120,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             [
               { id: "open", label: "Open" },
               { id: "closing", label: "Closing 7d" },
-              { id: "closed", label: "Closed" },
               { id: "all", label: "All" },
             ] as const
           ).map((opt) => (
@@ -279,19 +278,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           </div>
         </div>
 
-        {/* Document Visibility & Reset Row */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none">
-            <input
-              type="checkbox"
-              checked={filters.hasDocsOnly}
-              onChange={(e) => onChange({ ...filters, hasDocsOnly: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-            />
-            <span>Hide tenders without docs</span>
-          </label>
-
-          {activeFilterCount > 0 && (
+        {/* Reset Row */}
+        {activeFilterCount > 0 && (
+          <div className="mt-3.5 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-3.5">
             <button
               type="button"
               onClick={onReset}
@@ -299,8 +288,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             >
               Reset filters ({activeFilterCount})
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );
