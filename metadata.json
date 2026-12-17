@@ -1,0 +1,6 @@
+{
+  "name": "TenderScout AI",
+  "description": "Pakistani public procurement intelligence platform with keyword-scoped filtering, provenance-backed field extraction, source compliance tracking, and ephemeral Gemini document research.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
