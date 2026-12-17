@@ -1,13 +1,20 @@
 import React from "react";
-import { ArrowUpRight, ExternalLink } from "lucide-react";
+import { ArrowUpRight, ExternalLink, RefreshCw } from "lucide-react";
 import { SourceHealth } from "../shared/types.js";
 
 interface SourcesViewProps {
   sources: SourceHealth[];
+  syncingLive?: boolean;
+  onSyncLive?: () => void;
   onFilterBySource?: (sourceId: string) => void;
 }
 
-export const SourcesView: React.FC<SourcesViewProps> = ({ sources, onFilterBySource }) => {
+export const SourcesView: React.FC<SourcesViewProps> = ({
+  sources,
+  syncingLive = false,
+  onSyncLive,
+  onFilterBySource,
+}) => {
   const activeSources = sources.filter((s) => s.tenderCount > 0);
   const totalTenders = activeSources.reduce((acc, s) => acc + s.tenderCount, 0);
 
@@ -22,10 +29,26 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, onFilterBySou
             Showing only portals with indexed, downloadable tender notices. Every collector obeys robots.txt and never bypasses logins or captchas.
           </p>
         </div>
-        <div className="text-xs text-slate-500 tabular-nums">
-          <span className="font-semibold text-slate-900">{activeSources.length}</span> active portals ·{" "}
-          <span className="font-semibold text-slate-900">{totalTenders.toLocaleString()}</span>{" "}
-          indexed notices
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-xs text-slate-500 tabular-nums">
+            <span className="font-semibold text-slate-900">{activeSources.length}</span> active portals ·{" "}
+            <span className="font-semibold text-slate-900">{totalTenders.toLocaleString()}</span>{" "}
+            indexed notices
+          </div>
+          {onSyncLive && (
+            <button
+              type="button"
+              onClick={onSyncLive}
+              disabled={syncingLive}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-teal-700 ${syncingLive ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{syncingLive ? "Syncing..." : "Sync Live Portals"}</span>
+            </button>
+          )}
         </div>
       </div>
 

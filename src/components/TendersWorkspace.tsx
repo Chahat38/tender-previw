@@ -1,5 +1,5 @@
 import React from "react";
-import { Bookmark, FileText, ArrowUpRight } from "lucide-react";
+import { Bookmark, ExternalLink, FileText, ArrowUpRight, RefreshCw } from "lucide-react";
 import { cleanBuyerName, daysUntilDeadline, getTenderStatus } from "../shared/filters.js";
 import { FilterState, SourceHealth, TenderOpportunity } from "../shared/types.js";
 import { FilterBar } from "./FilterBar.js";
@@ -11,6 +11,8 @@ interface TendersWorkspaceProps {
   filters: FilterState;
   savedIds: number[];
   loading: boolean;
+  syncingLive?: boolean;
+  onSyncLive?: () => void;
   onChangeFilters: (next: FilterState) => void;
   onResetFilters: () => void;
   onSelectTender: (tender: TenderOpportunity) => void;
@@ -24,6 +26,8 @@ export const TendersWorkspace: React.FC<TendersWorkspaceProps> = ({
   filters,
   savedIds,
   loading,
+  syncingLive = false,
+  onSyncLive,
   onChangeFilters,
   onResetFilters,
   onSelectTender,
@@ -45,9 +49,25 @@ export const TendersWorkspace: React.FC<TendersWorkspaceProps> = ({
             Compliance-gated tender intelligence across federal, provincial, and public-enterprise portals.
           </p>
         </div>
-        <div className="text-xs text-slate-500 tabular-nums">
-          Showing <span className="font-semibold text-slate-900">{opportunities.length}</span> of{" "}
-          <span>{allOpportunitiesCount}</span> indexed notices
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-xs text-slate-500 tabular-nums">
+            Showing <span className="font-semibold text-slate-900">{opportunities.length}</span> of{" "}
+            <span>{allOpportunitiesCount}</span> live notices
+          </div>
+          {onSyncLive && (
+            <button
+              type="button"
+              onClick={onSyncLive}
+              disabled={syncingLive}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-teal-700 ${syncingLive ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{syncingLive ? "Syncing portals..." : "Refresh Live Portals"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -133,7 +153,16 @@ export const TendersWorkspace: React.FC<TendersWorkspaceProps> = ({
                   <div className="min-w-0 flex-1">
                     {/* Clean unboxed metadata line (Zero-Pill discipline) */}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                      <span className="font-medium text-slate-700">{opp.sourceName}</span>
+                      <a
+                        href={opp.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Open exact notice on ${opp.sourceName}: ${opp.sourceUrl}`}
+                        className="inline-flex items-center gap-1 font-medium text-teal-800 hover:underline"
+                      >
+                        <span>{opp.sourceName}</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
                       <span aria-hidden="true">·</span>
                       <span>{opp.location}</span>
                       <span aria-hidden="true">·</span>

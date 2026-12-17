@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   Send,
   Trash2,
@@ -407,10 +408,24 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
                   {msg.citations.length > 0 && (
                     <div className="mt-2 space-y-1 border-t border-slate-200/80 pt-2 text-[11px] text-slate-600">
                       {msg.citations.slice(0, 2).map((cit, i) => (
-                        <div key={i}>
-                          <span className="font-semibold text-slate-800">
-                            {cit.documentName} · Page {cit.pageNumber}
-                          </span>{" "}
+                        <div key={i} className="flex flex-wrap items-center gap-1">
+                          {cit.sourceUrl ? (
+                            <a
+                              href={cit.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-teal-800 hover:underline"
+                            >
+                              <span>
+                                {cit.documentName} · Page {cit.pageNumber}
+                              </span>
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <span className="font-semibold text-slate-800">
+                              {cit.documentName} · Page {cit.pageNumber}
+                            </span>
+                          )}{" "}
                           <span className="text-slate-500">({cit.section})</span>
                         </div>
                       ))}

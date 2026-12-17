@@ -20,7 +20,7 @@ export function cleanBuyerName(raw: string): string {
 
 export function getTenderStatus(
   deadline: string | null,
-  referenceDate: Date = new Date("2026-12-17T08:30:00+05:00")
+  referenceDate: Date = new Date()
 ): TenderStatus {
   if (!deadline) return "open";
   const deadlineMs = new Date(`${deadline}T23:59:59+05:00`).getTime();
@@ -33,7 +33,7 @@ export function getTenderStatus(
 
 export function daysUntilDeadline(
   deadline: string | null,
-  referenceDate: Date = new Date("2026-12-17T08:30:00+05:00")
+  referenceDate: Date = new Date()
 ): number | null {
   if (!deadline) return null;
   const deadlineMs = new Date(`${deadline}T23:59:59+05:00`).getTime();
@@ -62,7 +62,7 @@ function containsWholeWord(text: string, term: string): boolean {
 export function filterOpportunities(
   items: TenderOpportunity[],
   filters: FilterState,
-  referenceDate: Date = new Date("2026-12-17T08:30:00+05:00")
+  referenceDate: Date = new Date()
 ): TenderOpportunity[] {
   const q = filters.q.trim().toLowerCase();
   const buyer = filters.buyer.trim().toLowerCase();

@@ -25,11 +25,11 @@ const DEFAULT_FILTERS: FilterState = {
   department: "",
   procurementType: "",
   exclude: [],
-  hasDocsOnly: true,
+  hasDocsOnly: false,
   sort: "closing_soon",
 };
 
-const SAVED_STORAGE_KEY = "tenderscout_saved_ids";
+const SAVED_STORAGE_KEY = "tenderscout_saved_ids_v2";
 
 function parseFiltersFromHash(): { tab: NavTab; tenderId: number | null; filters: FilterState } {
   const raw = window.location.hash.replace(/^#/, "");
@@ -78,7 +78,7 @@ function parseFiltersFromHash(): { tab: NavTab; tenderId: number | null; filters
             .map((s) => s.trim())
             .filter(Boolean)
         : [],
-      hasDocsOnly: params.get("has_docs") !== "false",
+      hasDocsOnly: params.get("has_docs") === "true",
       sort: params.get("sort") === "newest" ? "newest" : "closing_soon",
     },
   };
@@ -105,7 +105,7 @@ function writeHash(tab: NavTab, tenderId: number | null, filters: FilterState): 
   if (filters.department) params.set("department", filters.department);
   if (filters.procurementType) params.set("type", filters.procurementType);
   if (filters.exclude.length > 0) params.set("exclude", filters.exclude.join(","));
-  if (!filters.hasDocsOnly) params.set("has_docs", "false");
+  if (filters.hasDocsOnly) params.set("has_docs", "true");
   if (filters.sort !== "closing_soon") params.set("sort", filters.sort);
 
   const qs = params.toString();
@@ -133,15 +133,16 @@ export default function App() {
     excludeWords: [],
   });
   const [justSavedPrefs, setJustSavedPrefs] = useState(false);
+  const [syncingLive, setSyncingLive] = useState(false);
 
   const [savedIds, setSavedIds] = useState<number[]>(() => {
     try {
       const raw = localStorage.getItem(SAVED_STORAGE_KEY);
-      if (!raw) return [2181, 1991];
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [2181, 1991];
+      return [];
     }
   });
 
@@ -310,9 +311,26 @@ export default function App() {
     }
   };
 
-  const savedOpportunities = INITIAL_OPPORTUNITIES.filter((o) => savedIds.includes(o.id)).map(
-    (o) => opportunities.find((live) => live.id === o.id) ?? o
-  );
+  const handleSyncLive = async () => {
+    if (syncingLive) return;
+    setSyncingLive(true);
+    try {
+      const res = await fetch("/api/sources/sync", { method: "POST" });
+      if (res.ok) {
+        await Promise.all([fetchStaticAndAlerts(), fetchFilteredOpportunities(filters)]);
+      }
+    } finally {
+      setSyncingLive(false);
+    }
+  };
+
+  const savedOpportunities = savedIds
+    .map(
+      (id) =>
+        opportunities.find((live) => live.id === id) ??
+        INITIAL_OPPORTUNITIES.find((snap) => snap.id === id)
+    )
+    .filter((o): o is TenderOpportunity => Boolean(o));
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -339,6 +357,8 @@ export default function App() {
         ) : activeTab === "sources" ? (
           <SourcesView
             sources={sources}
+            syncingLive={syncingLive}
+            onSyncLive={() => void handleSyncLive()}
             onFilterBySource={(sourceId) => {
               const next = { ...filters, sourceId };
               setFilters(next);
@@ -379,6 +399,8 @@ export default function App() {
             filters={filters}
             savedIds={savedIds}
             loading={loadingOpps}
+            syncingLive={syncingLive}
+            onSyncLive={() => void handleSyncLive()}
             onChangeFilters={handleChangeFilters}
             onResetFilters={handleResetFilters}
             onSelectTender={handleSelectTender}

@@ -27,7 +27,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     (filters.category ? 1 : 0) +
     (filters.department ? 1 : 0) +
     (filters.procurementType ? 1 : 0) +
-    (!filters.hasDocsOnly ? 1 : 0);
+    (filters.hasDocsOnly ? 1 : 0);
 
   const visibleSources = useMemo(
     () => sources.filter((s) => s.tenderCount > 0),

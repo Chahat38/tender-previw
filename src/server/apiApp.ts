@@ -2,11 +2,13 @@ import crypto from "crypto";
 import express from "express";
 import { GoogleGenAI } from "@google/genai";
 import {
+  buildAlertsFromOpportunities,
   INITIAL_ALERTS,
   INITIAL_OPPORTUNITIES,
   REGISTERED_SOURCES,
   REQUESTED_SOURCE_COVERAGE,
 } from "../shared/data.js";
+import { collectLiveTenders, fetchLiveDetailChunks } from "./liveCollector.js";
 import { filterAlertsByPreferences, filterOpportunities } from "../shared/filters.js";
 import {
   AnalysisFieldResult,
@@ -22,8 +24,50 @@ import {
 
 const SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes
 
-const opportunities: TenderOpportunity[] = structuredClone(INITIAL_OPPORTUNITIES);
-const alerts: TenderAlert[] = structuredClone(INITIAL_ALERTS);
+let opportunities: TenderOpportunity[] = structuredClone(INITIAL_OPPORTUNITIES);
+let alerts: TenderAlert[] = structuredClone(INITIAL_ALERTS);
+let lastSyncedAt: string | null = null;
+let syncPromise: Promise<{ count: number; sourceStats: Record<string, { count: number; ok: boolean; error?: string }> }> | null = null;
+
+async function syncLiveOpportunities(force = false): Promise<{
+  count: number;
+  sourceStats: Record<string, { count: number; ok: boolean; error?: string }>;
+}> {
+  if (syncPromise) return syncPromise;
+  if (!force && lastSyncedAt && Date.now() - new Date(lastSyncedAt).getTime() < 15 * 60 * 1000) {
+    return { count: opportunities.length, sourceStats: {} };
+  }
+  syncPromise = (async () => {
+    try {
+      const { items, sourceStats } = await collectLiveTenders();
+      if (items.length > 0) {
+        const userCorrections = new Map<number, { sector: IndustrySector; changes: TenderOpportunity["changes"] }>();
+        for (const old of opportunities) {
+          if (old.sectorSource === "user") {
+            userCorrections.set(old.id, { sector: old.sector, changes: old.changes });
+          }
+        }
+        opportunities = items.map((item) => {
+          const corr = userCorrections.get(item.id);
+          if (!corr) return item;
+          return {
+            ...item,
+            sector: corr.sector,
+            sectorSource: "user",
+            changes: corr.changes,
+          };
+        });
+        alerts = buildAlertsFromOpportunities(opportunities);
+        lastSyncedAt = new Date().toISOString();
+      }
+      return { count: opportunities.length, sourceStats };
+    } finally {
+      syncPromise = null;
+    }
+  })();
+  return syncPromise;
+}
+
 let savedPreferences: SavedPreferences = {
   sectors: [],
   sourceIds: [],
@@ -387,11 +431,27 @@ async function runResearchPipeline(opp: TenderOpportunity): Promise<void> {
       });
     }
 
+    const liveDetail = await fetchLiveDetailChunks(opp);
+    const sessionChunks = liveDetail.chunks;
+    notes.push(...liveDetail.extraNotes);
+
+    // Re-sync documents/fields if live detail enrichment discovered attachments
+    if (opp.documents.length > docResults.length) {
+      for (const doc of opp.documents.slice(docResults.length)) {
+        processedCount += 1;
+        docResults.push({
+          filename: doc.filename,
+          status: doc.extractionStatus,
+          pages: doc.pageCount,
+        });
+      }
+    }
+
     run.documents = docResults;
     run.notes = notes;
     run.fields = buildDeterministicFields(opp);
     run.research = {
-      pages_discovered: Math.max(1, opp.pageChunks.length),
+      pages_discovered: Math.max(1, sessionChunks.length),
       documents_discovered: opp.documents.length,
       documents_processed: processedCount,
       tables_extracted: opp.documents.some((d) => d.format === "XLSX") ? 1 : 0,
@@ -410,7 +470,7 @@ async function runResearchPipeline(opp: TenderOpportunity): Promise<void> {
       opportunityId: oppId,
       createdAt: Date.now(),
       expiresAt: Date.now() + SESSION_TTL_MS,
-      chunks: opp.pageChunks,
+      chunks: sessionChunks,
       notes,
     });
 
@@ -482,12 +542,13 @@ export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json());
 
+  // Trigger non-blocking background refresh on server boot
+  void syncLiveOpportunities(false).catch(() => {});
+
   app.get("/api/health", (_req, res) => {
     cleanupExpiredSessions();
     const activeSourcesCount = REGISTERED_SOURCES.filter((src) =>
-      opportunities.some(
-        (o) => o.sourceId === src.id && o.documents.some((d) => d.accessState === "available")
-      )
+      opportunities.some((o) => o.sourceId === src.id)
     ).length;
     res.json({
       status: "ok",
@@ -495,7 +556,25 @@ export function createApiApp(): express.Express {
       sources_count: activeSourcesCount,
       active_research_sessions: activeSessions.size,
       gemini_configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      last_synced_at: lastSyncedAt,
     });
+  });
+
+  app.post("/api/sources/sync", async (_req, res) => {
+    try {
+      const result = await syncLiveOpportunities(true);
+      res.json({
+        synced: true,
+        opportunities_count: result.count,
+        last_synced_at: lastSyncedAt,
+        source_stats: result.sourceStats,
+      });
+    } catch (err) {
+      res.status(502).json({
+        synced: false,
+        error: err instanceof Error ? err.message : "Live portal sync failed",
+      });
+    }
   });
 
   app.get("/api/opportunities", (req, res) => {
@@ -520,7 +599,7 @@ export function createApiApp(): express.Express {
         typeof req.query.exclude === "string" && req.query.exclude.trim()
           ? req.query.exclude.split(",").map((s) => s.trim())
           : [],
-      hasDocsOnly: req.query.has_docs !== "false",
+      hasDocsOnly: req.query.has_docs === "true",
       sort: req.query.sort === "newest" ? "newest" : "closing_soon",
     };
 
@@ -544,7 +623,7 @@ export function createApiApp(): express.Express {
       department: String(req.body?.department ?? ""),
       procurementType: String(req.body?.procurementType ?? req.body?.type ?? ""),
       exclude: Array.isArray(req.body?.exclude) ? req.body.exclude : [],
-      hasDocsOnly: req.body?.hasDocsOnly !== false,
+      hasDocsOnly: Boolean(req.body?.hasDocsOnly),
       sort: req.body?.sort === "newest" ? "newest" : "closing_soon",
     };
     const results = filterOpportunities(opportunities, filters);
@@ -593,14 +672,18 @@ export function createApiApp(): express.Express {
   });
 
   app.get("/api/sources", (_req, res) => {
+    const syncedTime = lastSyncedAt ?? new Date().toISOString();
     const activeSources = REGISTERED_SOURCES.map((src) => {
-      const matching = opportunities.filter(
-        (o) => o.sourceId === src.id && o.documents.some((d) => d.accessState === "available")
+      const matching = opportunities.filter((o) => o.sourceId === src.id);
+      const withDocs = matching.filter((o) =>
+        o.documents.some((d) => d.accessState === "available")
       );
       return {
         ...src,
+        lastCrawledAt: syncedTime,
+        lastSuccessfulAt: syncedTime,
         tenderCount: matching.length,
-        documentsWithLinks: matching.length,
+        documentsWithLinks: withDocs.length,
       };
     }).filter((src) => src.tenderCount > 0);
     res.json({ items: activeSources });
