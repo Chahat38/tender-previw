@@ -138,6 +138,9 @@ export interface FilterState {
   province: string;
   city: string;
   sourceId: string;
+  category: string;
+  department: string;
+  procurementType: string;
   exclude: string[];
   hasDocsOnly: boolean;
   sort: "closing_soon" | "newest";

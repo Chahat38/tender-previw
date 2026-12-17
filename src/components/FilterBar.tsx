@@ -1,11 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import {
-  ALL_SECTORS,
-  CANONICAL_CITIES,
-  CANONICAL_PROVINCES,
-  INITIAL_OPPORTUNITIES,
-} from "../shared/data.js";
+import { ALL_SECTORS, CANONICAL_CITIES, INITIAL_OPPORTUNITIES } from "../shared/data.js";
 import { FilterState, SourceHealth } from "../shared/types.js";
 
 interface FilterBarProps {
@@ -26,10 +21,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   const activeFilterCount =
     (filters.q ? 1 : 0) +
     (filters.status !== "open" ? 1 : 0) +
-    (filters.industry ? 1 : 0) +
-    (filters.province ? 1 : 0) +
-    (filters.city ? 1 : 0) +
     (filters.sourceId ? 1 : 0) +
+    (filters.city ? 1 : 0) +
+    (filters.industry ? 1 : 0) +
+    (filters.category ? 1 : 0) +
+    (filters.department ? 1 : 0) +
+    (filters.procurementType ? 1 : 0) +
     (!filters.hasDocsOnly ? 1 : 0);
 
   const visibleSources = useMemo(
@@ -37,7 +34,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     [sources]
   );
 
-  // Pool of notices aligned with the document visibility toggle so dropdowns never suggest empty values
   const catalogPool = useMemo(
     () =>
       filters.hasDocsOnly
@@ -48,35 +44,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     [filters.hasDocsOnly]
   );
 
+  const availableCities = useMemo(() => {
+    const present = new Set(catalogPool.map((o) => o.location));
+    return CANONICAL_CITIES.filter((city) => present.has(city));
+  }, [catalogPool]);
+
   const availableIndustries = useMemo(() => {
     const present = new Set(catalogPool.map((o) => o.sector));
     return ALL_SECTORS.filter((sec) => present.has(sec));
   }, [catalogPool]);
 
-  const availableProvinces = useMemo(() => {
-    const present = new Set(catalogPool.map((o) => o.province));
-    return CANONICAL_PROVINCES.filter((prov) => present.has(prov));
-  }, [catalogPool]);
+  const availableCategories = useMemo(
+    () => Array.from(new Set(catalogPool.map((o) => o.category).filter(Boolean))).sort(),
+    [catalogPool]
+  );
 
-  const availableCities = useMemo(() => {
-    const scoped = filters.province
-      ? catalogPool.filter((o) => o.province === filters.province)
-      : catalogPool;
-    const present = new Set(scoped.map((o) => o.location));
-    return CANONICAL_CITIES.filter((city) => present.has(city));
-  }, [catalogPool, filters.province]);
+  const availableDepartments = useMemo(
+    () => Array.from(new Set(catalogPool.map((o) => o.department).filter(Boolean))).sort(),
+    [catalogPool]
+  );
 
-  const handleProvinceChange = (nextProvince: string) => {
-    if (!nextProvince) {
-      onChange({ ...filters, province: "" });
-      return;
-    }
-    const validCitiesInProvince = new Set(
-      catalogPool.filter((o) => o.province === nextProvince).map((o) => o.location)
-    );
-    const keepCity = filters.city && validCitiesInProvince.has(filters.city) ? filters.city : "";
-    onChange({ ...filters, province: nextProvince, city: keepCity });
-  };
+  const availableTypes = useMemo(
+    () => Array.from(new Set(catalogPool.map((o) => o.procurementType).filter(Boolean))).sort(),
+    [catalogPool]
+  );
 
   const selectClass = (isActive: boolean) =>
     `h-10 w-full rounded-lg border px-3 text-sm transition-colors focus:border-teal-700 focus:outline-none ${
@@ -170,9 +161,47 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
       </div>
 
-      {/* Detailed Filters Grid */}
+      {/* Detailed Filters Grid: Sources, City, Industry, Category, Department, Type */}
       <div className={`${mobileOpen ? "mt-4 block" : "hidden lg:mt-4 lg:block"}`}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <label htmlFor="filter-source" className="mb-1 block text-xs font-medium text-slate-600">
+              Sources
+            </label>
+            <select
+              id="filter-source"
+              value={filters.sourceId}
+              onChange={(e) => onChange({ ...filters, sourceId: e.target.value })}
+              className={selectClass(Boolean(filters.sourceId))}
+            >
+              <option value="">All sources ({visibleSources.length})</option>
+              {visibleSources.map((src) => (
+                <option key={src.id} value={src.id}>
+                  {src.name} ({src.tenderCount})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="filter-city" className="mb-1 block text-xs font-medium text-slate-600">
+              City
+            </label>
+            <select
+              id="filter-city"
+              value={filters.city}
+              onChange={(e) => onChange({ ...filters, city: e.target.value })}
+              className={selectClass(Boolean(filters.city))}
+            >
+              <option value="">All cities</option>
+              {availableCities.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label htmlFor="filter-industry" className="mb-1 block text-xs font-medium text-slate-600">
               Industry
@@ -193,59 +222,57 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           </div>
 
           <div>
-            <label htmlFor="filter-province" className="mb-1 block text-xs font-medium text-slate-600">
-              Province
+            <label htmlFor="filter-category" className="mb-1 block text-xs font-medium text-slate-600">
+              Category
             </label>
             <select
-              id="filter-province"
-              value={filters.province}
-              onChange={(e) => handleProvinceChange(e.target.value)}
-              className={selectClass(Boolean(filters.province))}
+              id="filter-category"
+              value={filters.category}
+              onChange={(e) => onChange({ ...filters, category: e.target.value })}
+              className={selectClass(Boolean(filters.category))}
             >
-              <option value="">All provinces</option>
-              {availableProvinces.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
+              <option value="">All categories</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label htmlFor="filter-city" className="mb-1 block text-xs font-medium text-slate-600">
-              City {filters.province ? `(${availableCities.length})` : ""}
+            <label htmlFor="filter-department" className="mb-1 block text-xs font-medium text-slate-600">
+              Department
             </label>
             <select
-              id="filter-city"
-              value={filters.city}
-              onChange={(e) => onChange({ ...filters, city: e.target.value })}
-              className={selectClass(Boolean(filters.city))}
+              id="filter-department"
+              value={filters.department}
+              onChange={(e) => onChange({ ...filters, department: e.target.value })}
+              className={selectClass(Boolean(filters.department))}
             >
-              <option value="">
-                {filters.province ? `All cities in ${filters.province}` : "All cities"}
-              </option>
-              {availableCities.map((city) => (
-                <option key={city} value={city}>
-                  {city}
+              <option value="">All departments</option>
+              {availableDepartments.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label htmlFor="filter-source" className="mb-1 block text-xs font-medium text-slate-600">
-              Source
+            <label htmlFor="filter-type" className="mb-1 block text-xs font-medium text-slate-600">
+              Type
             </label>
             <select
-              id="filter-source"
-              value={filters.sourceId}
-              onChange={(e) => onChange({ ...filters, sourceId: e.target.value })}
-              className={selectClass(Boolean(filters.sourceId))}
+              id="filter-type"
+              value={filters.procurementType}
+              onChange={(e) => onChange({ ...filters, procurementType: e.target.value })}
+              className={selectClass(Boolean(filters.procurementType))}
             >
-              <option value="">All sources ({visibleSources.length})</option>
-              {visibleSources.map((src) => (
-                <option key={src.id} value={src.id}>
-                  {src.name} ({src.tenderCount})
+              <option value="">All types</option>
+              {availableTypes.map((t) => (
+                <option key={t} value={t}>
+                  {t}
                 </option>
               ))}
             </select>

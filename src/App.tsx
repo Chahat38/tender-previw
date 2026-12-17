@@ -21,6 +21,9 @@ const DEFAULT_FILTERS: FilterState = {
   province: "",
   city: "",
   sourceId: "",
+  category: "",
+  department: "",
+  procurementType: "",
   exclude: [],
   hasDocsOnly: true,
   sort: "closing_soon",
@@ -66,6 +69,9 @@ function parseFiltersFromHash(): { tab: NavTab; tenderId: number | null; filters
       province: params.get("province") ?? "",
       city: params.get("city") ?? "",
       sourceId: params.get("source") ?? "",
+      category: params.get("category") ?? "",
+      department: params.get("department") ?? "",
+      procurementType: params.get("type") ?? "",
       exclude: excludeParam
         ? excludeParam
             .split(",")
@@ -95,6 +101,9 @@ function writeHash(tab: NavTab, tenderId: number | null, filters: FilterState): 
   if (filters.province) params.set("province", filters.province);
   if (filters.city) params.set("city", filters.city);
   if (filters.sourceId) params.set("source", filters.sourceId);
+  if (filters.category) params.set("category", filters.category);
+  if (filters.department) params.set("department", filters.department);
+  if (filters.procurementType) params.set("type", filters.procurementType);
   if (filters.exclude.length > 0) params.set("exclude", filters.exclude.join(","));
   if (!filters.hasDocsOnly) params.set("has_docs", "false");
   if (filters.sort !== "closing_soon") params.set("sort", filters.sort);
@@ -155,6 +164,9 @@ export default function App() {
       if (currentFilters.province) params.set("province", currentFilters.province);
       if (currentFilters.city) params.set("city", currentFilters.city);
       if (currentFilters.sourceId) params.set("source_id", currentFilters.sourceId);
+      if (currentFilters.category) params.set("category", currentFilters.category);
+      if (currentFilters.department) params.set("department", currentFilters.department);
+      if (currentFilters.procurementType) params.set("type", currentFilters.procurementType);
       if (currentFilters.exclude.length > 0) {
         params.set("exclude", currentFilters.exclude.join(","));
       }

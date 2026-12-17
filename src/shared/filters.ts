@@ -87,6 +87,9 @@ export function filterOpportunities(
     if (filters.industry && item.sector !== filters.industry) continue;
     if (filters.province && item.province !== filters.province) continue;
     if (filters.city && item.location !== filters.city) continue;
+    if (filters.category && item.category !== filters.category) continue;
+    if (filters.department && item.department !== filters.department) continue;
+    if (filters.procurementType && item.procurementType !== filters.procurementType) continue;
     if (
       filters.sourceId &&
       item.sourceId !== filters.sourceId &&

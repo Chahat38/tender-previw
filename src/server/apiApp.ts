@@ -513,6 +513,9 @@ export function createApiApp(): express.Express {
       province: typeof req.query.province === "string" ? req.query.province : "",
       city: typeof req.query.city === "string" ? req.query.city : "",
       sourceId: typeof req.query.source_id === "string" ? req.query.source_id : "",
+      category: typeof req.query.category === "string" ? req.query.category : "",
+      department: typeof req.query.department === "string" ? req.query.department : "",
+      procurementType: typeof req.query.type === "string" ? req.query.type : "",
       exclude:
         typeof req.query.exclude === "string" && req.query.exclude.trim()
           ? req.query.exclude.split(",").map((s) => s.trim())
@@ -537,6 +540,9 @@ export function createApiApp(): express.Express {
       province: String(req.body?.province ?? ""),
       city: String(req.body?.city ?? ""),
       sourceId: String(req.body?.sourceId ?? ""),
+      category: String(req.body?.category ?? ""),
+      department: String(req.body?.department ?? ""),
+      procurementType: String(req.body?.procurementType ?? req.body?.type ?? ""),
       exclude: Array.isArray(req.body?.exclude) ? req.body.exclude : [],
       hasDocsOnly: req.body?.hasDocsOnly !== false,
       sort: req.body?.sort === "newest" ? "newest" : "closing_soon",
